@@ -72,12 +72,12 @@ function readGroups() {
 }
 function saveGroups() {
   const rows = [...document.querySelectorAll("#groups tr")];
-  const entries = rows.map(row => ({ group_id: row.querySelector(".gid").value.trim(), current_period: Number(row.querySelector(".period").value), won_periods: row.querySelector(".won").value.split(",").map(x => x.trim()).filter(Boolean).map(Number).filter(n => n !== 0) })).filter(x => x.group_id);
+  const entries = rows.map(row => ({ group_id: row.querySelector(".gid").value.trim(), current_period: Number(row.querySelector(".period").value), periodRaw: row.querySelector(".period").value.trim(), won_periods: row.querySelector(".won").value.split(",").map(x => x.trim()).filter(Boolean).map(Number).filter(n => n !== 0) })).filter(x => x.group_id);
   const ids = new Set();
   for (const item of entries) {
     if (ids.has(item.group_id)) throw new Error("會組編號重複：" + item.group_id);
     ids.add(item.group_id);
-    if (!Number.isInteger(item.current_period) || item.current_period < 0 || item.current_period > 25) throw new Error("會組 " + item.group_id + " 的目前期數必須是 0～25 整數");
+    if (item.periodRaw === "" || !Number.isInteger(item.current_period) || item.current_period < 0 || item.current_period > 25) throw new Error("會組 " + item.group_id + " 的目前期數必須是 0～25 整數");
     if (item.won_periods.length > 5 || item.won_periods.some(n => !Number.isInteger(n) || n < 1 || n > item.current_period)) throw new Error("會組 " + item.group_id + " 的得標期數需介於 1 至目前期數，且不得超過 5 筆");
   }
   localStorage.setItem(GROUP_KEY, JSON.stringify(entries.map(x => ({...x, won_periods: normalizeWonPeriods(x.won_periods)}))));
@@ -113,8 +113,11 @@ function add(d = { group_id: "", current_period: 0, won_periods: [] }) {
     '<td><input class="cell-input period" type="number" min="0" max="25" value="' + Number(d.current_period || 0) + '"></td>' +
     '<td><input class="cell-input won" value="' + esc(normalizeWonPeriods(d.won_periods || []).join(", ")) + '" placeholder="例：1, 3"></td>' +
     '<td><button class="secondary delete-row" type="button">刪除</button></td>';
-  row.querySelector(".delete-row").onclick = () => { row.remove(); renum(); saveGroups(); renderProbability(); simulate(); };
-  row.querySelectorAll("input").forEach(input => input.addEventListener("change", () => { saveGroups(); renderProbability(); simulate(); }));
+  row.querySelector(".delete-row").onclick = () => { row.remove(); renum(); try { saveGroups(); document.querySelector("#groupValidation").textContent = ""; renderProbability(); simulate(); } catch (error) { document.querySelector("#groupValidation").textContent = error.message; } };
+  row.querySelectorAll("input").forEach(input => input.addEventListener("change", () => {
+    try { saveGroups(); document.querySelector("#groupValidation").textContent = ""; renderProbability(); simulate(); }
+    catch (error) { document.querySelector("#groupValidation").textContent = error.message; }
+  }));
   document.querySelector("#groups").appendChild(row);
   renum();
 }
@@ -234,7 +237,8 @@ function renderLiquidity() {
 }
 
 function simulate() {
-  saveGroups();
+  try { saveGroups(); document.querySelector("#groupValidation").textContent = ""; }
+  catch (error) { document.querySelector("#groupValidation").textContent = error.message; return; }
   const capital = Number(document.querySelector("#capital").value) || 0;
   const target = Number(document.querySelector("#target_groups").value) || 1;
   const months = Number(document.querySelector("#total_months").value) || 1;
