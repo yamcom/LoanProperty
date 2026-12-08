@@ -88,7 +88,7 @@ function loadConfig() {
     if (!saved || typeof saved !== "object") return structuredClone(DEFAULT_CONFIG);
     return {
       ...structuredClone(DEFAULT_CONFIG), ...saved,
-      cash: saved.cash === null || saved.cash === undefined || saved.cash === "" ? null : Number(saved.cash),
+      cash: saved.cashSetupConfirmed === true && saved.cash !== null && saved.cash !== undefined && saved.cash !== "" ? Number(saved.cash) : null,
       schedule: Array.isArray(saved.schedule) ? saved.schedule : structuredClone(DEFAULT_CONFIG.schedule),
       holidays: Array.isArray(saved.holidays) ? saved.holidays : []
     };
@@ -98,6 +98,7 @@ let config = loadConfig();
 function saveConfig() {
   const cashRaw = document.querySelector("#cashBalance").value.trim();
   config.cash = cashRaw === "" ? null : Number(cashRaw);
+  config.cashSetupConfirmed = cashRaw !== "";
   config.asOf = document.querySelector("#cashDate").value || DEFAULT_CONFIG.asOf;
   config.holidays = document.querySelector("#holidays").value.split(",").map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
   config.schedule = [...document.querySelectorAll("#scheduleRows tr")].map(row => ({
