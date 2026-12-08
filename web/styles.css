@@ -240,3 +240,20 @@ footer {
     width: 100%;
   }
 }
+/* v4.1 liquidity, probability and import improvements */
+.muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.small-note { color: var(--muted); font-size: 11px; line-height: 1.6; margin-top: 10px; }
+.cash-grid { grid-template-columns: repeat(3, minmax(180px, 1fr)); margin-bottom: 12px; }
+.holiday-field { grid-column: span 1; }
+.button-row { margin: 8px 0 12px; }
+.liquidity-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.alert { padding: 12px 14px; border-radius: 8px; background: #fff7ed; color: #9a3412; font-weight: 700; line-height: 1.6; }
+.negative { color: var(--red) !important; font-weight: 800; }
+.schedule-wrap { max-height: 240px; }
+.schedule-wrap input { min-width: 72px; text-align: center; }
+h3 { margin: 18px 0 6px; font-size: 14px; }
+@media (max-width: 700px) {
+  .cash-grid, .liquidity-stats { grid-template-columns: 1fr; }
+  .holiday-field { grid-column: auto; }
+  .section-head > div { display: flex; flex-wrap: wrap; gap: 6px; }
+}
