@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>會務財產推估模擬系統 v4.1</title>
   <link rel="stylesheet" href="styles.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <main class="container">
@@ -37,7 +37,7 @@
       <div class="grid cash-grid">
         <label>目前剩餘資金（元）<input id="cashBalance" type="number" min="0" step="1"></label>
         <label>資金基準日<input id="cashDate" type="date"></label>
-        <label class="holiday-field">銀行假日（逗號分隔 YYYY-MM-DD）<input id="holidays" type="text" placeholder="例：2026-12-25, 2027-01-01"></label>
+        <label class="holiday-field">額外銀行假日（逗號分隔 YYYY-MM-DD）<input id="holidays" type="text" placeholder="例：2026-12-25, 2027-01-01"></label>
       </div>
       <div class="button-row"><button id="saveCashflow" class="primary">儲存資金與排程設定</button></div>
       <div class="stats liquidity-stats">
@@ -55,7 +55,7 @@
       <div class="table-wrap schedule-wrap">
         <table><thead><tr><th>每月扣款日</th><th>會數</th><th>金額</th></tr></thead><tbody id="scheduleRows"></tbody></table>
       </div>
-      <p class="small-note">銀行假日需由管理者維護；系統預設自動排除週六、週日，未連線銀行行事曆，請以實際金融機構扣款規則為準。</p>
+      <p class="small-note">週末及 DGPA 已公告之 2026、2027 年政府機關放假日會自動納入；其他特殊休假可於上方補充。此系統依你的設定將政府機關放假日視為銀行休假日。</p>
     </section>
 
     <section class="card">
@@ -64,6 +64,7 @@
         <button id="export" class="secondary">匯出 JSON</button>
         <label class="filebtn">匯入會組清單<input id="import" type="file" accept="application/json"></label>
       </div></div>
+      <p id="groupValidation" class="alert" role="status"></p>
       <div class="table-wrap"><table><thead><tr><th>流水</th><th>會組編號</th><th>目前期數</th><th>已得標期數</th><th>操作</th></tr></thead><tbody id="groups"></tbody></table></div>
       <p class="small-note">匯入前會先驗證全部資料；成功後才取代原清單。得標期數中的 0 視為舊資料的未得標標記，不計為得標。</p>
     </section>
