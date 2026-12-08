@@ -2,7 +2,7 @@ const GROUP_KEY = "loanproperty-mutual-aid-groups-v41";
 const CONFIG_KEY = "loanproperty-cashflow-v41";
 const FEE_PER_SLOT = 9000;
 const DEFAULT_CONFIG = {
-  cash: 47578,
+  cash: null,
   asOf: "2026-12-08",
   weekendRule: "previous",
   holidays: [],
@@ -70,13 +70,25 @@ function readGroups() {
     won_periods: normalizeWonPeriods(row.querySelector(".won").value.split(",").map(x => x.trim()).filter(Boolean))
   })).filter(x => x.group_id);
 }
-function saveGroups() { localStorage.setItem(GROUP_KEY, JSON.stringify(readGroups())); }
+function saveGroups() {
+  const rows = [...document.querySelectorAll("#groups tr")];
+  const entries = rows.map(row => ({ group_id: row.querySelector(".gid").value.trim(), current_period: Number(row.querySelector(".period").value), won_periods: row.querySelector(".won").value.split(",").map(x => x.trim()).filter(Boolean).map(Number).filter(n => n !== 0) })).filter(x => x.group_id);
+  const ids = new Set();
+  for (const item of entries) {
+    if (ids.has(item.group_id)) throw new Error("會組編號重複：" + item.group_id);
+    ids.add(item.group_id);
+    if (!Number.isInteger(item.current_period) || item.current_period < 0 || item.current_period > 25) throw new Error("會組 " + item.group_id + " 的目前期數必須是 0～25 整數");
+    if (item.won_periods.length > 5 || item.won_periods.some(n => !Number.isInteger(n) || n < 1 || n > item.current_period)) throw new Error("會組 " + item.group_id + " 的得標期數需介於 1 至目前期數，且不得超過 5 筆");
+  }
+  localStorage.setItem(GROUP_KEY, JSON.stringify(entries.map(x => ({...x, won_periods: normalizeWonPeriods(x.won_periods)}))));
+}
 function loadConfig() {
   try {
     const saved = JSON.parse(localStorage.getItem(CONFIG_KEY) || "null");
     if (!saved || typeof saved !== "object") return structuredClone(DEFAULT_CONFIG);
     return {
       ...structuredClone(DEFAULT_CONFIG), ...saved,
+      cash: saved.cash === null || saved.cash === undefined || saved.cash === "" ? null : Number(saved.cash),
       schedule: Array.isArray(saved.schedule) ? saved.schedule : structuredClone(DEFAULT_CONFIG.schedule),
       holidays: Array.isArray(saved.holidays) ? saved.holidays : []
     };
@@ -84,7 +96,8 @@ function loadConfig() {
 }
 let config = loadConfig();
 function saveConfig() {
-  config.cash = Math.max(0, Number(document.querySelector("#cashBalance").value) || 0);
+  const cashRaw = document.querySelector("#cashBalance").value.trim();
+  config.cash = cashRaw === "" ? null : Number(cashRaw);
   config.asOf = document.querySelector("#cashDate").value || DEFAULT_CONFIG.asOf;
   config.holidays = document.querySelector("#holidays").value.split(",").map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
   config.schedule = [...document.querySelectorAll("#scheduleRows tr")].map(row => ({
@@ -112,8 +125,8 @@ function renderProbability() {
   let expected = 0;
   const rows = groups.map(g => {
     const active = Math.max(0, 5 - g.won_periods.length);
-    const denominator = Math.max(1, 25 - Math.min(25, Math.max(0, g.current_period)));
-    const probability = active ? Math.min(1, active / denominator) : 0;
+    const denominator = Math.max(0, 25 - Math.min(25, Math.max(0, g.current_period)));
+    const probability = active && denominator > 0 ? Math.min(1, active / denominator) : 0;
     expected += probability;
     return '<tr><td>' + esc(g.group_id) + '</td><td>' + g.current_period + '</td><td>' + active + '</td><td>' +
       denominator + '</td><td>' + (probability * 100).toFixed(2) + '%</td></tr>';
@@ -130,6 +143,12 @@ function parseLocalDate(iso) {
 function isoDate(date) {
   return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0");
 }
+const DGPA_HOLIDAYS = [
+  "2026-01-01","2026-02-16","2026-02-17","2026-02-18","2026-02-19","2026-02-20","2026-02-27",
+  "2026-04-03","2026-04-06","2026-05-01","2026-06-19","2026-09-25","2026-09-28","2026-10-09","2026-10-26","2026-12-25",
+  "2027-01-01","2027-02-04","2027-02-05","2027-02-08","2027-02-09","2027-02-10","2027-03-01",
+  "2027-04-05","2027-04-06","2027-04-30","2027-10-11","2027-10-25","2027-12-24"
+];
 function isBusinessDay(date, holidaySet) {
   const day = date.getDay();
   return day !== 0 && day !== 6 && !holidaySet.has(isoDate(date));
@@ -155,8 +174,9 @@ function buildScheduledPayments(startIso, endDate, holidaySet) {
   const lastMonth = new Date(endDate.getFullYear(), endDate.getMonth() + 1, 1, 12);
   while (monthCursor <= lastMonth) {
     for (const item of config.schedule) {
-      const scheduled = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), item.day, 12);
-      if (scheduled.getMonth() !== monthCursor.getMonth()) continue;
+      const year = monthCursor.getFullYear(), month = monthCursor.getMonth();
+      const lastDay = new Date(year, month + 1, 0, 12).getDate();
+      const scheduled = new Date(year, month, Math.min(item.day, lastDay), 12);
       const due = shiftToPreviousBusinessDay(scheduled, holidaySet);
       const key = isoDate(due);
       if (key > startIso && due <= endDate) payments.set(key, (payments.get(key) || 0) + item.count * FEE_PER_SLOT);
@@ -169,14 +189,16 @@ function renderScheduleEditor() {
   document.querySelector("#scheduleRows").innerHTML = config.schedule.map(item =>
     '<tr><td><input class="schedule-day" type="number" min="1" max="31" value="' + item.day + '"></td>' +
     '<td><input class="schedule-count" type="number" min="0" value="' + item.count + '"></td>' +
-    '<td>' + fmt(item.count * FEE_PER_SLOT) + '</td></tr>'
+    '<td class="schedule-amount">' + fmt(item.count * FEE_PER_SLOT) + '</td></tr>'
   ).join("");
 }
 function renderLiquidity() {
-  const cash = Math.max(0, Number(document.querySelector("#cashBalance").value) || 0);
+  const cashRaw = document.querySelector("#cashBalance").value.trim();
+  const cashKnown = cashRaw !== "" && Number.isFinite(Number(cashRaw)) && Number(cashRaw) >= 0;
+  const cash = cashKnown ? Number(cashRaw) : null;
   const asOf = document.querySelector("#cashDate").value || DEFAULT_CONFIG.asOf;
   const holidays = document.querySelector("#holidays").value.split(",").map(x => x.trim()).filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x));
-  const holidaySet = new Set(holidays);
+  const holidaySet = new Set([...DGPA_HOLIDAYS, ...holidays]);
   const businessDays = getNextBusinessDays(asOf, 5, holidaySet);
   const endDate = businessDays[businessDays.length - 1];
   const payments = buildScheduledPayments(asOf, endDate, holidaySet);
@@ -185,23 +207,27 @@ function renderLiquidity() {
   const rows = businessDays.map(date => {
     const key = isoDate(date);
     const amount = payments.get(key) || 0;
-    running -= amount;
-    if (running < 0 && !firstShortage) firstShortage = key;
-    return '<tr><td>' + key + '</td><td>' + fmt(amount) + '</td><td class="' + (running < 0 ? "negative" : "") + '">' + fmt(running) + '</td></tr>';
+    if (cashKnown) {
+      running -= amount;
+      if (running < 0 && !firstShortage) firstShortage = key;
+    }
+    return '<tr><td>' + key + '</td><td>' + fmt(amount) + '</td><td class="' + (cashKnown && running < 0 ? "negative" : "") + '">' + (cashKnown ? fmt(running) : "待填") + '</td></tr>';
   }).join("");
   const totalOut = [...payments.values()].reduce((a, b) => a + b, 0);
   document.querySelector("#forecastRows").innerHTML = rows;
   document.querySelector("#forecastTotal").textContent = fmt(totalOut);
-  document.querySelector("#forecastEndCash").textContent = fmt(running);
-  document.querySelector("#firstShortage").textContent = firstShortage || "未發現";
-  document.querySelector("#shortageAmount").textContent = fmt(Math.max(0, -running));
-  document.querySelector("#liquidityStatus").textContent = running < 0
-    ? "⚠️ 未來五個工作日資金不足，至少需補足 " + fmt(-Math.min(0, ...businessDays.map((d, i) => {
-        let bal = cash;
-        businessDays.slice(0, i + 1).forEach(x => bal -= payments.get(isoDate(x)) || 0);
-        return bal;
-      }))) + "。"
-    : "目前資金可支應預估的五個工作日扣款。";
+  document.querySelector("#forecastEndCash").textContent = cashKnown ? fmt(running) : "待填";
+  document.querySelector("#firstShortage").textContent = cashKnown ? (firstShortage || "未發現") : "—";
+  document.querySelector("#shortageAmount").textContent = cashKnown ? fmt(Math.max(0, -running)) : "—";
+  document.querySelector("#liquidityStatus").textContent = !cashKnown
+    ? "請先填入目前剩餘資金，系統才會判斷是否足以支付扣款。"
+    : running < 0
+      ? "⚠️ 未來五個工作日資金不足，至少需補足 " + fmt(-Math.min(0, ...businessDays.map((d, i) => {
+          let bal = cash;
+          businessDays.slice(0, i + 1).forEach(x => bal -= payments.get(isoDate(x)) || 0);
+          return bal;
+        }))) + "。"
+      : "目前資金可支應預估的五個工作日扣款。";
   document.querySelector("#monthlyScheduleTotal").textContent =
     config.schedule.reduce((sum, item) => sum + item.count, 0) + " 會／月 · " +
     fmt(config.schedule.reduce((sum, item) => sum + item.count * FEE_PER_SLOT, 0)) + "／月";
@@ -265,17 +291,17 @@ function draw(records) {
   const canvas = document.querySelector("#chart");
   const interestCanvas = document.querySelector("#interestChart");
   if (!canvas || !interestCanvas) return;
-  if (window.cashChart) window.cashChart.destroy();
-  if (window.interestChart) window.interestChart.destroy();
+  if (window.cashChartInstance && typeof window.cashChartInstance.destroy === "function") window.cashChartInstance.destroy();
+  if (window.interestChartInstance && typeof window.interestChartInstance.destroy === "function") window.interestChartInstance.destroy();
   const labels = records.map(x => x.m === 0 ? "起點" : "M" + x.m);
   const money = v => "$" + Number(v).toLocaleString("zh-TW");
-  window.cashChart = new Chart(canvas.getContext("2d"), { type: "line", data: { labels, datasets: [
+  window.cashChartInstance = new Chart(canvas.getContext("2d"), { type: "line", data: { labels, datasets: [
     { label: "總資金（現金＋在會本金）", data: records.map(x => x.cash + x.invested), borderColor: "#dc2626", tension: .2 },
     { label: "剩餘未投入現金", data: records.map(x => x.cash), borderColor: "#2563eb", backgroundColor: "rgba(37,99,235,.07)", fill: true, tension: .2 },
     { label: "在會累積本金", data: records.map(x => x.invested), borderColor: "#16a34a", borderDash: [5, 5], tension: .2 }
   ] }, options: { responsive: true, maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
     scales: { y: { ticks: { callback: money } } }, plugins: { tooltip: { callbacks: { label: c => c.dataset.label + ": " + money(Math.round(c.parsed.y)) } } } } });
-  window.interestChart = new Chart(interestCanvas.getContext("2d"), { type: "bar", data: { labels, datasets: [
+  window.interestChartInstance = new Chart(interestCanvas.getContext("2d"), { type: "bar", data: { labels, datasets: [
     { label: "每月 0.1% 活會配息收入", data: records.map(x => x.interest), backgroundColor: "rgba(245,158,11,.72)" }
   ] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { callback: money } } } } });
 }
@@ -283,10 +309,18 @@ function draw(records) {
 document.querySelector("#add").onclick = () => add();
 document.querySelector("#run").onclick = simulate;
 document.querySelector("#saveCashflow").onclick = saveConfig;
-document.querySelector("#cashBalance").value = config.cash;
+document.querySelector("#cashBalance").value = config.cash === null || config.cash === undefined ? "" : String(config.cash);
 document.querySelector("#cashDate").value = config.asOf;
 document.querySelector("#holidays").value = config.holidays.join(", ");
 renderScheduleEditor();
+document.querySelector("#scheduleRows").addEventListener("input", event => {
+  if (!event.target.classList.contains("schedule-count")) return;
+  const rows = [...document.querySelectorAll("#scheduleRows tr")];
+  const count = Math.max(0, Number(event.target.value) || 0);
+  event.target.closest("tr").querySelector(".schedule-amount").textContent = fmt(count * FEE_PER_SLOT);
+  const total = rows.reduce((sum, row) => sum + Math.max(0, Number(row.querySelector(".schedule-count").value) || 0), 0);
+  document.querySelector("#monthlyScheduleTotal").textContent = total + " 會／月 · " + fmt(total * FEE_PER_SLOT) + "／月";
+});
 document.querySelector("#scheduleRows").addEventListener("change", saveConfig);
 document.querySelector("#cashBalance").addEventListener("change", saveConfig);
 document.querySelector("#cashDate").addEventListener("change", saveConfig);
@@ -320,7 +354,10 @@ document.querySelector("#import").onchange = event => {
         if (item.won_periods !== undefined && !Array.isArray(item.won_periods)) throw new Error("會組 " + id + " 的 won_periods 必須是陣列");
         const rawWon = item.won_periods || [];
         if (rawWon.some(v => !Number.isInteger(Number(v)) || Number(v) < 0 || Number(v) > 25)) throw new Error("會組 " + id + " 的得標期數只能是 0 至 25 的整數");
-        return { group_id: id, current_period: period, won_periods: normalizeWonPeriods(rawWon) };
+        const wins = normalizeWonPeriods(rawWon);
+        if (wins.length > 5) throw new Error("會組 " + id + " 的得標數不得超過 5");
+        if (wins.some(win => win > period)) throw new Error("會組 " + id + " 的得標期數不得大於目前期數");
+        return { group_id: id, current_period: period, won_periods: wins };
       });
       if (!confirm("驗證成功，共 " + cleaned.length + " 組。匯入後會取代目前清單；其中 0 會視為未得標標記並排除。是否繼續？")) return;
       document.querySelector("#groups").innerHTML = "";
@@ -341,7 +378,7 @@ try {
   const saved = JSON.parse(localStorage.getItem(GROUP_KEY) || "[]");
   if (Array.isArray(saved)) saved.forEach(add);
 } catch {}
-if (!document.querySelector("#groups tr").length) {
+if (document.querySelectorAll("#groups tr").length === 0) {
   try { const legacy = JSON.parse(localStorage.getItem("loanproperty-mutual-aid-groups-v4") || "[]"); if (Array.isArray(legacy)) legacy.forEach(add); } catch {}
 }
 renum();
