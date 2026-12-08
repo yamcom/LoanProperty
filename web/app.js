@@ -222,7 +222,9 @@ function renderLiquidity() {
   document.querySelector("#forecastTotal").textContent = fmt(totalOut);
   document.querySelector("#forecastEndCash").textContent = cashKnown ? fmt(running) : "待填";
   document.querySelector("#firstShortage").textContent = cashKnown ? (firstShortage || "未發現") : "—";
-  document.querySelector("#shortageAmount").textContent = cashKnown ? fmt(Math.max(0, -running)) : "—";
+  const shortageAmount = document.querySelector("#shortageAmount");
+  shortageAmount.textContent = cashKnown ? fmt(Math.max(0, -running)) : "—";
+  shortageAmount.classList.toggle("negative", cashKnown && running < 0);
   document.querySelector("#liquidityStatus").textContent = !cashKnown
     ? "請先填入目前剩餘資金，系統才會判斷是否足以支付扣款。"
     : running < 0
