@@ -6,3 +6,8 @@ instance/
 
 # 本機虛擬環境
 .venv/
+
+# 2026-12-26：本機資金狀態、個資 JSON 與匯入壓縮封存（不進版控）
+local_data/
+loanproperty_state_*.json
+*.zip

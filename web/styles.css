@@ -178,7 +178,15 @@ input, select {
   z-index: 5;
 }
 
-.table-wrap th:first-child, .table-wrap td:first-child, .table-wrap td:last-child {
+.table-wrap th:first-child, .table-wrap td:first-child {
+  text-align: left;
+}
+
+.table-wrap td {
+  font-variant-numeric: tabular-nums;
+}
+
+.records-table th:last-child, .records-table td:last-child {
   text-align: left;
 }
 
@@ -239,4 +247,132 @@ footer {
   .primary {
     width: 100%;
   }
+}
+/* v4.2 liquidity, probability and import improvements */
+.muted { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.small-note { color: var(--muted); font-size: 11px; line-height: 1.6; margin-top: 10px; }
+.cash-grid { grid-template-columns: repeat(3, minmax(180px, 1fr)); margin-bottom: 12px; }
+.holiday-field { grid-column: span 1; }
+.button-row { margin: 8px 0 12px; }
+.liquidity-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.alert { padding: 12px 14px; border-radius: 8px; background: #fff7ed; color: #9a3412; font-weight: 700; line-height: 1.6; }
+.negative { color: var(--red) !important; font-weight: 800; }
+.schedule-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 3fr) minmax(0, 7fr);
+  gap: 18px;
+  align-items: start;
+}
+.schedule-wrap {
+  max-height: 368px;
+}
+.schedule-wrap input { min-width: 72px; text-align: center; }
+.schedule-chart-panel {
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px 10px;
+  background: #fff;
+  min-width: 0;
+}
+.schedule-chart-title {
+  text-align: center;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: #111827;
+  margin-bottom: 6px;
+}
+.schedule-chart-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.schedule-y-title {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  font-size: 12px;
+  font-weight: 700;
+  color: #111827;
+  letter-spacing: 3px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.schedule-chart-box {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  height: 290px;
+}
+.schedule-chart-total {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+  margin-top: 4px;
+}
+.collapsible-card {
+  padding: 0;
+  overflow: hidden;
+}
+.collapsible-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  user-select: none;
+}
+.collapsible-summary::-webkit-details-marker {
+  display: none;
+}
+.collapsible-summary:hover {
+  background: #f8fafc;
+}
+.collapsible-title::before {
+  content: "▸";
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+.collapsible-card[open] .collapsible-title::before {
+  transform: rotate(90deg);
+}
+.summary-meta {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.collapsible-body {
+  padding: 0 18px 18px;
+  border-top: 1px solid #eef2f6;
+}
+.groups-toolbar {
+  justify-content: flex-end;
+  margin: 12px 0;
+}
+.groups-toolbar .secondary:first-child {
+  margin-left: 0;
+}
+#groupValidation:empty {
+  display: none;
+}
+h3 { margin: 18px 0 6px; font-size: 14px; }
+@media (max-width: 980px) {
+  .schedule-layout {
+    grid-template-columns: 1fr;
+  }
+  .schedule-wrap {
+    max-height: 260px;
+  }
+}
+@media (max-width: 700px) {
+  .cash-grid, .liquidity-stats { grid-template-columns: 1fr; }
+  .holiday-field { grid-column: auto; }
+  .section-head > div { display: flex; flex-wrap: wrap; gap: 6px; }
 }
